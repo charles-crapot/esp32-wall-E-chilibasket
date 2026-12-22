@@ -62,7 +62,7 @@ Retirer les cavaliers ENA/ENB du L298P pour piloter la vitesse en PWM.
 | Oeil gauche | 4 |
 | Oeil droit | 5 |
 
-Les positions sont limitées par défaut à 1000–2000 µs avec un neutre à 1500 µs. Adapter `servoConfigs` dans `src/main.cpp` selon la mécanique et le sens de montage des servos.
+Les positions sont limitées par défaut à **950–2000 µs**, avec un neutre à **1500 µs**. La conversion est progressive et linéaire dans chaque sens ; comme 1500 µs n’est pas exactement le milieu de cette plage, les pentes négative et positive diffèrent légèrement. Adapter `servoConfigs` dans `src/main.cpp` selon la mécanique et le sens de montage des servos.
 
 ## Audio WAV mono
 

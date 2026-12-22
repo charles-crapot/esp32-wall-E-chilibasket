@@ -39,12 +39,12 @@ struct ServoConfig {
 };
 
 const ServoConfig servoConfigs[SERVO_COUNT] = {
-    {2, 2, 1000, 1500, 2000, false},
-    {3, 3, 1000, 1500, 2000, false},
-    {5, 0, 1000, 1500, 2000, false},
-    {6, 1, 1000, 1500, 2000, false},
-    {7, 4, 1000, 1500, 2000, false},
-    {8, 5, 1000, 1500, 2000, false}
+    {2, 2, 950, 1500, 2000, false},
+    {3, 3, 950, 1500, 2000, false},
+    {5, 0, 950, 1500, 2000, false},
+    {6, 1, 950, 1500, 2000, false},
+    {7, 4, 950, 1500, 2000, false},
+    {8, 5, 950, 1500, 2000, false}
 };
 
 CrsfParser crsf;
