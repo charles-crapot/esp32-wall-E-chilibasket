@@ -9,6 +9,9 @@ Contrôle et animation d’un Wall-E avec un récepteur ExpressLRS, un ESP32, un
 - Perte de trames CRSF pendant plus de 500 ms : moteurs arrêtés, animations arrêtées et servos ramenés au neutre.
 - Le pilotage manuel est prioritaire sur chaque axe de servo.
 - Les animations sont des séquences one-shot non bloquantes.
+- Mode idle : après **25 s** sans entrée manuelle, une des six variantes gestuelles de **3 s** est lancée au hasard ; les suivantes après **30 à 45 s**.
+- Les six variantes idle sont : curieux, heureux, triste, inclinaison de tête, balayage des yeux et geste de bras. Elles sont silencieuses et ne commandent pas les moteurs.
+- Toute entrée manuelle annule le mode idle et réinitialise le délai de 25 s.
 - L’armement active les moteurs ; les servos et animations restent disponibles lorsque la liaison CRSF est valide.
 
 ## Canaux CRSF

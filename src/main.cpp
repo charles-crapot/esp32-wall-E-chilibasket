@@ -2,11 +2,13 @@
 #include <HardwareSerial.h>
 #include <Wire.h>
 #include <esp_arduino_version.h>
+#include <esp_system.h>
 #include <math.h>
 
 #include "AnimationEngine.h"
 #include "AudioPlayer.h"
 #include "CrsfParser.h"
+#include "IdleAnimationEngine.h"
 #include "Pca9685.h"
 
 #ifndef ESP_ARDUINO_VERSION_MAJOR
@@ -49,6 +51,7 @@ const ServoConfig servoConfigs[SERVO_COUNT] = {
 
 CrsfParser crsf;
 AnimationPlayer animations;
+IdleAnimationEngine idleAnimations;
 Pca9685 pca;
 AudioPlayer audio;
 
@@ -62,6 +65,8 @@ bool armCandidateActive = false;
 uint32_t armCandidateSince = 0;
 bool animationSwitchStates[6] = {};
 uint32_t lastServoUpdateMs = 0;
+ServoTargets idleTargets;
+bool armingSwitchState = false;
 
 float clampFloat(float value, float minValue, float maxValue) {
     if (value < minValue) {
@@ -90,6 +95,27 @@ float normalizeChannel(uint16_t value) {
 
 bool switchHigh(size_t channelIndex) {
     return crsf.channel(channelIndex) > 1400;
+}
+
+bool manualAnalogInputDetected() {
+    for (size_t channel = 0; channel < 9; ++channel) {
+        if (channel == 4) {
+            continue;
+        }
+        if (fabsf(normalizeChannel(crsf.channel(channel))) > 0.001f) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool animationSwitchesActive() {
+    for (size_t channel = 9; channel < 16; ++channel) {
+        if (switchHigh(channel)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 float approach(float current, float target, float maxDelta) {
@@ -151,14 +177,17 @@ void setMotor(uint8_t pwmPin, uint8_t pwmChannel, uint8_t in1Pin, uint8_t in2Pin
     writePwm(pwmPin, pwmChannel, static_cast<uint8_t>(fabsf(value) * 255.0f));
 }
 
-void updateArming(uint32_t now, bool linkValid) {
-    if (!linkValid || !switchHigh(4)) {
+bool updateArming(uint32_t now, bool linkValid) {
+    const bool high = switchHigh(4);
+    const bool changed = high != armingSwitchState;
+    armingSwitchState = high;
+    if (!linkValid || !high) {
         armed = false;
         armCandidateActive = false;
-        return;
+        return changed;
     }
     if (armed) {
-        return;
+        return changed;
     }
     if (!armCandidateActive) {
         armCandidateActive = true;
@@ -168,6 +197,7 @@ void updateArming(uint32_t now, bool linkValid) {
         armed = true;
         armCandidateActive = false;
     }
+    return changed;
 }
 
 void updateAnimationTriggers(uint32_t now, bool linkValid) {
@@ -202,7 +232,11 @@ void updateServosAndMotors(uint32_t now, bool linkValid) {
     for (size_t i = 0; i < SERVO_COUNT; ++i) {
         float target = 0.0f;
         if (linkValid) {
-            target = animationTargets.values[i];
+            if (animations.active()) {
+                target = animationTargets.values[i];
+            } else if (idleAnimations.active()) {
+                target = idleTargets.values[i];
+            }
             const float manual = normalizeChannel(crsf.channel(servoConfigs[i].rcChannel));
             if (fabsf(manual) > 0.001f) {
                 target = manual;
@@ -251,7 +285,9 @@ void setup() {
 
     audio.begin(AudioBckPin, AudioWsPin, AudioDataPin);
     animations.begin();
-    lastServoUpdateMs = millis();
+    const uint32_t now = millis();
+    idleAnimations.begin(now);
+    lastServoUpdateMs = now;
 }
 
 void loop() {
@@ -277,8 +313,11 @@ void loop() {
         failsafeActive = false;
     }
 
-    updateArming(now, linkValid);
+    const bool armingInput = updateArming(now, linkValid);
     updateAnimationTriggers(now, linkValid);
+    const bool manualInput = !linkValid || manualAnalogInputDetected() || armingInput ||
+                             animationSwitchesActive() || animations.active();
+    idleAnimations.update(now, manualInput, esp_random(), idleTargets);
     updateServosAndMotors(now, linkValid);
     audio.update();
 }
